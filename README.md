@@ -235,7 +235,8 @@ Run it using your preferred browser.
 
 Screenshots and UI demonstrations will be added soon.
 
-> 🚧 **Coming Soon**
+> 🚧 **Coming Soon**<img width="1786" height="610" alt="image" src="https://github.com/user-attachments/assets/e9189d51-b7b1-4575-a43c-e4128b8641c2" />
+
 
 ---
 
