@@ -5,6 +5,8 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 public class DBConnection {
 
@@ -17,8 +19,13 @@ public class DBConnection {
             Properties props = new Properties();
             InputStream input = DBConnection.class
                     .getClassLoader()
-                    .getResourceAsStream("db.properties");
-            props.load(input);
+                    .getResourceAsStream("util/db.properties");
+            if (input == null) {
+                input = Files.newInputStream(Paths.get("src", "util", "db.properties"));
+            }
+            try (InputStream config = input) {
+                props.load(config);
+            }
             URL = props.getProperty("db.url");
             USER = props.getProperty("db.user");
             PASSWORD = props.getProperty("db.password");
