@@ -272,19 +272,12 @@ The main objectives of SmartPlacementSystem are to:
 
 ## 👨‍💻 Author
 
-### Jitesh Khatri
+### Harshita Dalne
 
-GitHub: **jiteshkhatri11**
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License**.
-
-See the `LICENSE` file for more information.
+GitHub: **harshita_dalne**
 
 ---
+
 
 ## ⭐ Support
 
