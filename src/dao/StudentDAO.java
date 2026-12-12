@@ -2,6 +2,7 @@ package dao;
 
 import model.Student;
 import util.DBConnection;
+import util.PasswordHasher;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -17,7 +18,7 @@ public class StudentDAO {
             PreparedStatement ps = con.prepareStatement(query);
             ps.setString(1, student.getName());
             ps.setString(2, student.getEmail());
-            ps.setString(3, student.getPassword());
+            ps.setString(3, PasswordHasher.hash(student.getPassword()));
             ps.setString(4, student.getSkills());
             ps.setString(5, student.getResume());
             int rows = ps.executeUpdate();
@@ -30,19 +31,31 @@ public class StudentDAO {
 
     // Login student
     public Student loginStudent(String email, String password) {
-        String query = "SELECT * FROM students WHERE email=? AND password=?";
+        String query = "SELECT * FROM students WHERE email=?";
         try {
             Connection con = DBConnection.getConnection();
             PreparedStatement ps = con.prepareStatement(query);
             ps.setString(1, email);
-            ps.setString(2, password);
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
+                String storedPassword = rs.getString("password");
+                if (!PasswordHasher.verify(password, storedPassword)) {
+                    return null;
+                }
+                int studentId = rs.getInt("id");
+                if (PasswordHasher.needsUpgrade(storedPassword)) {
+                    try (PreparedStatement update = con.prepareStatement(
+                            "UPDATE students SET password=? WHERE id=?")) {
+                        update.setString(1, PasswordHasher.hash(password));
+                        update.setInt(2, studentId);
+                        update.executeUpdate();
+                    }
+                }
                 return new Student(
-                        rs.getInt("id"),
+                        studentId,
                         rs.getString("name"),
                         rs.getString("email"),
-                        rs.getString("password"),
+                        null,
                         rs.getString("skills"),
                         rs.getString("resume")
                 );
@@ -56,7 +69,7 @@ public class StudentDAO {
     // Get all students
     public List<Student> getAllStudents() {
         List<Student> list = new ArrayList<>();
-        String query = "SELECT * FROM students";
+        String query = "SELECT id, name, email, skills, resume FROM students";
         try {
             Connection con = DBConnection.getConnection();
             Statement st = con.createStatement();
@@ -66,7 +79,7 @@ public class StudentDAO {
                         rs.getInt("id"),
                         rs.getString("name"),
                         rs.getString("email"),
-                        rs.getString("password"),
+                        null,
                         rs.getString("skills"),
                         rs.getString("resume")
                 ));
@@ -79,7 +92,7 @@ public class StudentDAO {
 
     // Get student by ID
     public Student getStudentById(int id) {
-        String query = "SELECT * FROM students WHERE id=?";
+        String query = "SELECT id, name, email, skills, resume FROM students WHERE id=?";
         try {
             Connection con = DBConnection.getConnection();
             PreparedStatement ps = con.prepareStatement(query);
@@ -90,7 +103,7 @@ public class StudentDAO {
                         rs.getInt("id"),
                         rs.getString("name"),
                         rs.getString("email"),
-                        rs.getString("password"),
+                        null,
                         rs.getString("skills"),
                         rs.getString("resume")
                 );

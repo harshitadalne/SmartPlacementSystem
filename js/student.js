@@ -1,158 +1,109 @@
-// Student Register
-function register() {
-    const name = document.getElementById('name').value;
-    const email = document.getElementById('email').value;
-    const password = document.getElementById('password').value;
-    const skills = document.getElementById('skills').value;
-    const resume = document.getElementById('resume').value;
-
-    // Validation
-    if (name === '' || email === '' || password === '') {
-        document.getElementById('message').innerHTML =
-            '<div class="error">Please fill all required fields!</div>';
+async function register() {
+    const body = {
+        name: document.getElementById('name').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value,
+        skills: document.getElementById('skills').value.trim(),
+        resume: document.getElementById('resume').value.trim()
+    };
+    if (!body.name || !body.email || !body.password) {
+        setMessage('message', 'Please fill all required fields.');
         return;
     }
-
-    // Store in localStorage (temporary)
-    const student = { name, email, password, skills, resume };
-    localStorage.setItem('student_' + email, JSON.stringify(student));
-    localStorage.setItem('loggedStudent', JSON.stringify(student));
-
-    document.getElementById('message').innerHTML =
-        '<div class="success">Registration Successful! Redirecting...</div>';
-
-    setTimeout(() => {
+    try {
+        await apiRequest('/api/students/register', { method: 'POST', body });
         window.location.href = 'student-dashboard.html';
-    }, 1500);
+    } catch (error) {
+        setMessage('message', error.message);
+    }
 }
 
-// Student Login
-function login() {
-    const email = document.getElementById('email').value;
-    const password = document.getElementById('password').value;
-
-    if (email === '' || password === '') {
-        alert('Please fill all fields!');
+async function login() {
+    const body = {
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value
+    };
+    if (!body.email || !body.password) {
+        setMessage('message', 'Please fill all fields.');
         return;
     }
-
-    // Check localStorage
-    const studentData = localStorage.getItem('student_' + email);
-    if (studentData) {
-        const student = JSON.parse(studentData);
-        if (student.password === password) {
-            localStorage.setItem('loggedStudent', JSON.stringify(student));
-            window.location.href = 'student-dashboard.html';
-        } else {
-            alert('Wrong password!');
-        }
-    } else {
-        alert('Student not found! Please register first.');
+    try {
+        await apiRequest('/api/students/login', { method: 'POST', body });
+        window.location.href = 'student-dashboard.html';
+    } catch (error) {
+        setMessage('message', error.message);
     }
 }
 
-// Load Student Dashboard
-function loadDashboard() {
-    const student = JSON.parse(localStorage.getItem('loggedStudent'));
-    if (!student) {
+async function loadDashboard() {
+    try {
+        const student = await apiRequest('/api/session');
+        if (student.role !== 'student') throw new Error('Student sign-in required');
+        document.getElementById('studentName').textContent = student.name;
+        await Promise.all([loadJobs(), loadApplications()]);
+    } catch (error) {
         window.location.href = 'student-login.html';
-        return;
     }
-    document.getElementById('studentName').innerText = student.name;
-    loadJobs();
 }
 
-// Load Available Jobs
-function loadJobs() {
+async function loadJobs() {
     const tbody = document.getElementById('jobsTable');
-    const jobs = JSON.parse(localStorage.getItem('allJobs') || '[]');
-
-    if (jobs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No jobs available</td></tr>';
-        return;
-    }
-
-    tbody.innerHTML = '';
-    jobs.forEach((job, index) => {
-        tbody.innerHTML += `
+    try {
+        const jobs = await apiRequest('/api/jobs');
+        if (jobs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No jobs available</td></tr>';
+            return;
+        }
+        tbody.innerHTML = jobs.map(job => `
             <tr>
-                <td>${job.title}</td>
-                <td>${job.company}</td>
-                <td>${job.location}</td>
-                <td>${job.salary}</td>
-                <td><button onclick="applyJob(${index})" 
-                    style="width:auto; padding:6px 14px;">
-                    Apply
-                </button></td>
-            </tr>`;
-    });
-}
-
-// Apply for Job
-function applyJob(index) {
-    const student = JSON.parse(localStorage.getItem('loggedStudent'));
-    const jobs = JSON.parse(localStorage.getItem('allJobs') || '[]');
-    const job = jobs[index];
-
-    let applications = JSON.parse(localStorage.getItem('applications') || '[]');
-
-    // Check if already applied
-    const alreadyApplied = applications.find(
-        a => a.studentEmail === student.email && a.jobTitle === job.title
-    );
-
-    if (alreadyApplied) {
-        alert('You already applied for this job!');
-        return;
+                <td>${escapeHtml(job.title)}</td>
+                <td>${escapeHtml(job.companyName)}</td>
+                <td>${escapeHtml(job.location)}</td>
+                <td>${escapeHtml(job.salary)}</td>
+                <td><button data-job-id="${Number(job.id)}" style="width:auto; padding:6px 14px;">Apply</button></td>
+            </tr>`).join('');
+        tbody.onclick = event => {
+            const button = event.target.closest('button[data-job-id]');
+            if (button) applyJob(Number(button.dataset.jobId));
+        };
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">${escapeHtml(error.message)}</td></tr>`;
     }
-
-    applications.push({
-        studentEmail: student.email,
-        studentName: student.name,
-        jobTitle: job.title,
-        company: job.company,
-        status: 'Pending',
-        appliedOn: new Date().toLocaleDateString()
-    });
-
-    localStorage.setItem('applications', JSON.stringify(applications));
-    alert('Applied successfully!');
-    loadApplications();
 }
 
-// Load My Applications
-function loadApplications() {
-    const student = JSON.parse(localStorage.getItem('loggedStudent'));
-    const applications = JSON.parse(localStorage.getItem('applications') || '[]');
-    const myApps = applications.filter(a => a.studentEmail === student.email);
+async function applyJob(jobId) {
+    try {
+        await apiRequest('/api/applications', { method: 'POST', body: { jobId } });
+        alert('Application submitted.');
+        await loadApplications();
+    } catch (error) {
+        alert(error.message);
+    }
+}
 
+async function loadApplications() {
     const tbody = document.getElementById('applicationsTable');
-
-    if (myApps.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">No applications yet</td></tr>';
-        return;
-    }
-
-    tbody.innerHTML = '';
-    myApps.forEach(app => {
-        tbody.innerHTML += `
+    try {
+        const applications = await apiRequest('/api/applications');
+        if (applications.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">No applications yet</td></tr>';
+            return;
+        }
+        tbody.innerHTML = applications.map(application => `
             <tr>
-                <td>${app.jobTitle}</td>
-                <td>${app.company}</td>
-                <td>${app.status}</td>
-                <td>${app.appliedOn}</td>
-            </tr>`;
-    });
+                <td>${escapeHtml(application.jobTitle)}</td>
+                <td>${escapeHtml(application.companyName)}</td>
+                <td>${escapeHtml(application.status)}</td>
+                <td>${escapeHtml(application.appliedAt)}</td>
+            </tr>`).join('');
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">${escapeHtml(error.message)}</td></tr>`;
+    }
 }
 
-// Logout
-function logout() {
-    localStorage.removeItem('loggedStudent');
+async function logout() {
+    await apiRequest('/api/logout', { method: 'POST' }).catch(() => {});
     window.location.href = 'index.html';
 }
 
-// Auto load dashboard if on dashboard page
-if (document.getElementById('studentName')) {
-    loadDashboard();
-    loadApplications();
-}
+if (document.getElementById('studentName')) loadDashboard();

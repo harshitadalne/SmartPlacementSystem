@@ -15,36 +15,48 @@ public class DBConnection {
     private static String PASSWORD;
 
     static {
+        Properties props = new Properties();
         try {
-            Properties props = new Properties();
             InputStream input = DBConnection.class
                     .getClassLoader()
                     .getResourceAsStream("util/db.properties");
             if (input == null) {
-                input = Files.newInputStream(Paths.get("src", "util", "db.properties"));
+                var propertiesPath = Paths.get("src", "util", "db.properties");
+                if (Files.exists(propertiesPath)) {
+                    input = Files.newInputStream(propertiesPath);
+                }
             }
-            try (InputStream config = input) {
-                props.load(config);
+            if (input != null) {
+                try (InputStream config = input) {
+                    props.load(config);
+                }
             }
-            URL = props.getProperty("db.url");
-            USER = props.getProperty("db.user");
-            PASSWORD = props.getProperty("db.password");
         } catch (Exception e) {
-            System.out.println("Could not load db.properties: " + e.getMessage());
+            System.err.println("Could not load database properties: " + e.getMessage());
         }
+        URL = setting("DB_URL", props.getProperty("db.url"));
+        USER = setting("DB_USER", props.getProperty("db.user"));
+        PASSWORD = setting("DB_PASSWORD", props.getProperty("db.password"));
     }
 
     public static Connection getConnection() {
         Connection con = null;
         try {
+            if (URL == null || URL.isBlank() || USER == null || PASSWORD == null) {
+                throw new SQLException("Set DB_URL, DB_USER, and DB_PASSWORD or configure src/util/db.properties");
+            }
             Class.forName("com.mysql.cj.jdbc.Driver");
             con = DriverManager.getConnection(URL, USER, PASSWORD);
-            System.out.println("Connection Successful!");
         } catch (ClassNotFoundException e) {
-            System.out.println("Driver not found: " + e.getMessage());
+            System.err.println("MySQL Connector/J is missing from the classpath");
         } catch (SQLException e) {
-            System.out.println("Connection Failed: " + e.getMessage());
+            System.err.println("Database connection failed: " + e.getMessage());
         }
         return con;
+    }
+
+    private static String setting(String environmentName, String fallback) {
+        String value = System.getenv(environmentName);
+        return value == null || value.isBlank() ? fallback : value;
     }
 }
